@@ -31,8 +31,13 @@ chmod 700 "${PRIVATE_DIR}"
 PHP_BIN=/opt/plesk/php/8.3/bin/php
 for f in "${APP_LIB_DIR}"/*.php "${HTTPDOCS_DIR}"/*.php; do "$PHP_BIN" -l "$f"; done
 EOF
-curl -4 -fsS "https://pay.twinerd.com/api.php?op=healthz" >/dev/null
-UNAUTH_CODE="$(curl -4 -s -o /dev/null -w '%{http_code}' "https://pay.twinerd.com/")"
+RESOLVED_IP="$(dig +short @1.1.1.1 A "pay.twinerd.com" | tail -n1 || true)"
+CURL_RESOLVE=()
+if [ -n "$RESOLVED_IP" ]; then
+  CURL_RESOLVE=(--resolve "pay.twinerd.com:443:$RESOLVED_IP")
+fi
+curl -4 "${CURL_RESOLVE[@]}" -fsS "https://pay.twinerd.com/api.php?op=healthz" >/dev/null
+UNAUTH_CODE="$(curl -4 "${CURL_RESOLVE[@]}" -s -o /dev/null -w '%{http_code}' "https://pay.twinerd.com/")"
 if [ "$UNAUTH_CODE" != "401" ]; then
   echo "Unexpected unauthenticated HTTP status for https://pay.twinerd.com/: $UNAUTH_CODE (expected 401)" >&2
   exit 1
