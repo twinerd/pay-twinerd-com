@@ -20,7 +20,11 @@ function assertCh(bool $cond, string $msg): void
     }
 }
 
-$routerRepo = '/home/tom/github/prototypowanie/api-prototypowanie-pl';
+$routerRepoEnv = (string)getenv('PROTOTYPOWANIE_ROUTER_REPO');
+$routerRepo = $routerRepoEnv !== '' ? $routerRepoEnv : dirname(__DIR__, 3) . '/prototypowanie/api-prototypowanie-pl';
+if ($routerRepoEnv === '' && !is_dir($routerRepo . '/app/public')) {
+    $routerRepo = '/home/tom/github/prototypowanie/api-prototypowanie-pl';
+}
 $tmp = sys_get_temp_dir() . '/pay-twinerd-com-test-' . bin2hex(random_bytes(4));
 mkdir($tmp, 0700, true);
 
@@ -49,6 +53,13 @@ try {
     assertCh($pl['region'] === 'PL' && $pl['vat_bps'] === 2300 && $pl['provider_order'][0] === 'stripe', 'PL sub routes via stripe/P24 with 23%');
     assertCh($de['region'] === 'EU' && $de['vat_bps'] === 0, 'DE VAT-UE 0% Reverse Charge');
     assertCh($us['region'] === 'GLOBAL' && $us['vat_bps'] === 0, 'US export 0%');
+
+    // Without the router checkout only the unit part runs. An explicit path must exist.
+    assertCh($routerRepoEnv === '' || is_dir($routerRepo . '/app/public'), 'PROTOTYPOWANIE_ROUTER_REPO points to a router checkout');
+    if (!is_dir($routerRepo . '/app/public')) {
+        echo "SKIP router end-to-end test (set PROTOTYPOWANIE_ROUTER_REPO); unit tests passed\n";
+        return;
+    }
 
     // 3. Spin up local api.prototypowanie.pl + this channel server and verify 401 gate + live routing
     $secret = 'ch_secret_' . bin2hex(random_bytes(6));
